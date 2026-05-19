@@ -1,0 +1,188 @@
+// Prisma schema for Roblox Scripts Hub
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "sqlite"
+}
+
+model User {
+  id              String    @id @default(cuid())
+  username        String    @unique
+  email           String    @unique
+  passwordHash    String?
+  displayName     String?
+  bio             String?
+  avatarUrl       String?
+  bannerUrl       String?
+  discord         String?
+  robloxUsername  String?
+  role            String    @default("user") // user | mod | admin
+  reputation      Int       @default(0)
+  verified        Boolean   @default(false)
+  themeColor      String?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  posts           Post[]
+  comments        Comment[]
+  likes           Like[]
+  bookmarks       Bookmark[]
+  followers       Follow[]  @relation("followers")
+  following       Follow[]  @relation("following")
+  reports         Report[]
+  badges          UserBadge[]
+}
+
+model Follow {
+  id          String   @id @default(cuid())
+  followerId  String
+  followingId String
+  createdAt   DateTime @default(now())
+
+  follower    User @relation("following", fields: [followerId], references: [id], onDelete: Cascade)
+  following   User @relation("followers", fields: [followingId], references: [id], onDelete: Cascade)
+
+  @@unique([followerId, followingId])
+}
+
+model Category {
+  id          String  @id @default(cuid())
+  slug        String  @unique
+  name        String
+  description String?
+  icon        String?
+  color       String?
+  posts       Post[]
+}
+
+model Tag {
+  id    String     @id @default(cuid())
+  slug  String     @unique
+  name  String     @unique
+  posts PostTag[]
+}
+
+model PostTag {
+  postId String
+  tagId  String
+
+  post Post @relation(fields: [postId], references: [id], onDelete: Cascade)
+  tag  Tag  @relation(fields: [tagId], references: [id], onDelete: Cascade)
+
+  @@id([postId, tagId])
+}
+
+model Post {
+  id              String   @id @default(cuid())
+  slug            String   @unique
+  title           String
+  description     String
+  script          String?  // Lua code
+  scriptLanguage  String   @default("lua")
+  screenshots     String?  // JSON array of urls
+  links           String?  // JSON array of {label, url}
+  robloxGameId    String?
+  robloxGameName  String?
+  robloxIconUrl   String?
+  robloxThumbnailUrl String?
+  robloxCreator   String?
+  robloxPlayers   Int?
+  views           Int      @default(0)
+  copies          Int      @default(0)
+  featured        Boolean  @default(false)
+  status          String   @default("published") // published | draft | removed
+  authorId        String
+  categoryId      String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  author     User       @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  category   Category?  @relation(fields: [categoryId], references: [id])
+  comments   Comment[]
+  likes      Like[]
+  bookmarks  Bookmark[]
+  tags       PostTag[]
+  reports    Report[]
+
+  @@index([createdAt])
+  @@index([views])
+}
+
+model Comment {
+  id        String   @id @default(cuid())
+  body      String
+  postId    String
+  authorId  String
+  parentId  String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  post     Post      @relation(fields: [postId], references: [id], onDelete: Cascade)
+  author   User      @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  parent   Comment?  @relation("CommentReplies", fields: [parentId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  replies  Comment[] @relation("CommentReplies")
+
+  @@index([postId])
+}
+
+model Like {
+  id        String   @id @default(cuid())
+  postId    String
+  userId    String
+  createdAt DateTime @default(now())
+
+  post Post @relation(fields: [postId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([postId, userId])
+}
+
+model Bookmark {
+  id        String   @id @default(cuid())
+  postId    String
+  userId    String
+  createdAt DateTime @default(now())
+
+  post Post @relation(fields: [postId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([postId, userId])
+}
+
+model Report {
+  id        String   @id @default(cuid())
+  reason    String
+  details   String?
+  postId    String?
+  userId    String
+  status    String   @default("open") // open | resolved
+  createdAt DateTime @default(now())
+
+  post Post? @relation(fields: [postId], references: [id], onDelete: SetNull)
+  user User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model Badge {
+  id          String      @id @default(cuid())
+  slug        String      @unique
+  name        String
+  description String?
+  icon        String?
+  color       String?
+  users       UserBadge[]
+}
+
+model UserBadge {
+  userId    String
+  badgeId   String
+  earnedAt  DateTime @default(now())
+
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  badge Badge @relation(fields: [badgeId], references: [id], onDelete: Cascade)
+
+  @@id([userId, badgeId])
+}
